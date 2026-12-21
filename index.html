@@ -14,6 +14,10 @@ nav{display:flex;gap:6px}nav button{background:transparent;border:0;color:var(--
 #pending .entry summary{overflow-wrap:anywhere;color:var(--mint)}
 #review[data-correct="true"] .review{background:#22322b;border-color:var(--mint)}
 #review[data-correct="true"] #missLabel{color:var(--lime)}
+.wordrow .word-actions{display:grid;justify-items:end;gap:4px}
+.wordrow .remove-word{min-height:44px;padding:6px 12px;font-size:.88rem}
+#deleteInfo{overflow-wrap:anywhere}
+button.danger{color:#ffd8c7;background:#512e27;border-color:#916453}
 </style></head><body>
 <header id="sprintHeader"><div class="bar"><div class="brand"><span class="logo"><svg aria-hidden="true" viewBox="0 0 30 30" fill="currentColor"><path d="M4 22 13 7h5L9 22zm9 0 9-15h5l-9 15z"/></svg></span>鉄壁 Sprint</div><nav aria-label="メイン"><button data-tab="home">周回</button><button data-tab="scan">単語登録</button><button data-tab="deck">単語帳</button><button data-tab="settings">設定</button></nav><span class="local"><i class="dot"></i>端末内保存</span></div></header>
 <main id="sprintMain"><div id="storageMsg" class="warnbox" role="alert" hidden></div><div id="toast" role="status" hidden></div>
@@ -38,12 +42,16 @@ nav{display:flex;gap:6px}nav button{background:transparent;border:0;color:var(--
 <div class="panel"><span class="ey">SINGLE HTML</span><h2>HTMLコード</h2><p class="note">Googleサイトへの埋め込み用に、アプリ本体のコード全文をコピーできます。個人データは含みません。</p><button class="block" id="sourceBtn">コード全文を開く</button></div></div></div></section></main>
 <dialog id="game" aria-label="トレーニング"><div id="playing"><div class="row"><span class="ey" id="pos"></span><button class="ghost" id="quit">周回を終了</button></div><div class="clock"><i id="timeBar"></i></div><div class="row"><small>日本語の意味を選択</small><output id="remain"></output></div><div class="prompt"><strong id="promptWord"></strong><span class="muted" id="promptIpa"></span></div><div id="choices" class="choices"></div><p id="feedback" role="status" class="accent"></p></div><div id="review" hidden><span class="ey warn" id="missLabel"></span><h2 class="bigword" id="missWord"></h2><p id="missIpa"></p><p class="topgap"><small>正しい意味</small><br><strong id="missMeaning"></strong></p><div class="review" id="wordDetails"><h3>この単語の解説</h3><p id="missHint"></p></div><button class="primary start" id="next">確認した・次へ</button><button class="ghost block" id="reviewEnd">周回を終了</button></div><div id="results" hidden><span class="ey">SESSION RESULT</span><h2>周回の記録</h2><p class="resultnum" id="score"></p><p id="summary"></p><div class="actions topgap"><button class="primary" id="again">もう1周</button><button id="closeGame">ホームに戻る</button></div></div></dialog>
 <dialog id="codeDlg"><h2>単体HTMLのコード全文</h2><p class="note">コピーできない場合は、下の欄を全選択してコピーしてください。</p><textarea id="codeArea" readonly aria-label="HTML全文"></textarea><div class="actions"><button id="copyCode" class="primary">全文コピー</button><button id="closeCode">閉じる</button></div></dialog>
+<dialog id="deleteDlg" aria-labelledby="deleteTitle" aria-describedby="deleteInfo">
+<h2 id="deleteTitle">この単語を削除しますか？</h2>
+<p class="topgap" id="deleteInfo"></p>
+<div class="actions topgap"><button id="cancelDelete" autofocus>キャンセル</button><button id="confirmDelete" class="danger">削除する</button></div></dialog>
 <dialog id="restoreDlg"><h2>バックアップで置き換えますか？</h2><p id="restoreInfo" class="topgap"></p><p class="note">現在の単語・履歴・周回設定は置き換わります。APIキーは変わりません。</p><div class="actions topgap"><button id="cancelRestore">キャンセル</button><button id="doRestore" class="primary">置き換えて復元</button></div></dialog>
 <script>
 "use strict";
 (()=>{
 const $=s=>document.getElementById(s), qa=s=>Array.from(document.querySelectorAll(s));
-const source=document.currentScript && document.getElementById("sprintStyle") && document.getElementById("sprintHeader") && document.getElementById("sprintMain") ? '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><title>鉄壁 Sprint｜英単語トレーニング</title>\n'+$('sprintStyle').outerHTML+'</head><body>\n'+['sprintHeader','sprintMain','game','codeDlg','restoreDlg'].map(k=>$(k).outerHTML).join('\n')+'\n'+document.currentScript.outerHTML+'\n</body></html>' : '';
+const source=document.currentScript && document.getElementById("sprintStyle") && document.getElementById("sprintHeader") && document.getElementById("sprintMain") ? '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><title>鉄壁 Sprint｜英単語トレーニング</title>\n'+$('sprintStyle').outerHTML+'</head><body>\n'+['sprintHeader','sprintMain','game','codeDlg','restoreDlg','deleteDlg'].map(k=>$(k).outerHTML).join('\n')+'\n'+document.currentScript.outerHTML+'\n</body></html>' : '';
 const el=(t,c,txt)=>{const n=document.createElement(t);if(c)n.className=c;if(txt!=null)n.textContent=txt;return n};
 const on=(id,fn)=>$(id).addEventListener('click',fn), put=(id,v)=>$(id).textContent=v, show=(id,b)=>$(id).hidden=!b;
 const DB='teppeki.sprint.db.v1', KEY='teppeki.sprint.key.v1', defaults=()=>({seconds:3,sound:true,model:'gpt-4o-mini',filter:'usual'});
@@ -72,10 +80,19 @@ function parseDb(v){const err=()=>{throw Error('形式または値が正しく�
 const words=v.words.map(w=>{if(!validCard(w)||!ok(w.id,100)||ids.has(w.id)||terms.has(norm(w.term))||!dateOk(w.created)||!Number.isInteger(w.streak)||w.streak<0||w.streak>3)err();ids.add(w.id);terms.add(norm(w.term));return {...extras(w),id:w.id,term:w.term,ipa:w.ipa,meaning:w.meaning,hint:w.hint,dummies:w.dummies.slice(),created:w.created,streak:w.streak}});
 const history=v.history.map(h=>{if(!h||!ids.has(h.id)||!dateOk(h.at)||!['correct','wrong','timeout'].includes(h.result)||!Number.isFinite(h.ms)||h.ms<0)err();return {id:h.id,at:h.at,result:h.result,ms:h.ms}});
 const s=v.settings;if(!s||!Number.isFinite(s.seconds)||s.seconds<1||s.seconds>5||typeof s.sound!=='boolean'||!['gpt-4o-mini','gpt-4o'].includes(s.model)||!Object.hasOwn(filters,s.filter))err();return {version:1,words,history,settings:{seconds:s.seconds,sound:s.sound,model:s.model,filter:s.filter}}}
+let lastStored=null;
 let db=fallback(),key='',canStore=true,protectedDb=false,toastT,restoreData=null;
 function storageWarn(msg){put('storageMsg',msg);show('storageMsg',true)}
-try{let s=localStorage.getItem(DB);key=localStorage.getItem(KEY)||'';if(s!==null){try{db=parseDb(JSON.parse(s))}catch{protectedDb=true;storageWarn('保存データを読み取れません。元データは保護中です。「設定」で書き出してから、有効なバックアップを復元してください。')}}let p=DB+'.probe';localStorage.setItem(p,'1');localStorage.removeItem(p)}catch{canStore=false;storageWarn('この環境では端末保存ができません。終了前にJSONを書き出すか、HTMLを通常のブラウザで開いてください。')}
-function save(){if(protectedDb||!canStore)return false;try{localStorage.setItem(DB,JSON.stringify(db));return true}catch{storageWarn('保存できませんでした。最新の学習内容はこの画面にあります。閉じる前にJSONを書き出してください。');return false}}
+try{let s=localStorage.getItem(DB);lastStored=s;key=localStorage.getItem(KEY)||'';if(s!==null){try{db=parseDb(JSON.parse(s))}catch{protectedDb=true;storageWarn('保存データを読み取れません。元データは保護中です。「設定」で書き出してから、有効なバックアップを復元してください。')}}let p=DB+'.probe';localStorage.setItem(p,'1');localStorage.removeItem(p)}catch{canStore=false;storageWarn('この環境では端末保存ができません。終了前にJSONを書き出すか、HTMLを通常のブラウザで開いてください。')}
+function writeDb(next){
+  if(localStorage.getItem(DB)!==lastStored){
+    storageWarn('別の画面で単語帳が更新されました。このページを開き直すと最新の内容を使えます。');
+    return false;
+  }
+  const raw=JSON.stringify(next);
+  localStorage.setItem(DB,raw);lastStored=raw;return true;
+}
+function save(){if(protectedDb||!canStore)return false;try{return writeDb(db)}catch{storageWarn('保存できませんでした。最新の学習内容はこの画面にあります。閉じる前にJSONを書き出してください。');return false}}
 function sayMsg(t){put('toast',t);show('toast',true);clearTimeout(toastT);toastT=setTimeout(()=>show('toast',false),3600)}
 function tab(id){if(protectedDb && id!=='settings')id='settings';['home','scan','deck','settings'].forEach(x=>show(x,x===id));qa('nav button').forEach(b=>{if(id===b.dataset.tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});if(id==='home')home();if(id==='settings')settings();if(id==='deck')deck();window.scrollTo(0,0)}
 qa('[data-tab],[data-go]').forEach(b=>b.onclick=()=>tab(b.dataset.tab||b.dataset.go));
@@ -84,7 +101,40 @@ function eligible(){const f=db.settings.filter,today=new Date().toDateString();r
 function home(){const pool=eligible(),n=db.words.length;put('secs',db.settings.seconds.toFixed(1));put('count',pool.length);put('total',n+' 語');put('filterNote',filters[db.settings.filter][1]);$('filters').replaceChildren();for(const [id,[title]] of Object.entries(filters)){let active=id===db.settings.filter,b=el('button',active?'active':'',title);b.setAttribute('aria-pressed',active);b.onclick=()=>{db.settings.filter=id;save();home()};$('filters').append(b)}
 let counts=[0,0,0];db.words.forEach(w=>counts[grade(w)]++);$('meter').replaceChildren();$('stats').replaceChildren();labels.forEach((l,i)=>{let s=el('i','s'+i);s.style.width=(n?100*counts[i]/n:0)+'%';$('meter').append(s);let r=el('div','stat');r.append(el('i','sw s'+i),el('span','',l),el('b','mono',counts[i]+' 語'));$('stats').append(r)});
 put('start',n?(pool.length?'周回を開始（'+pool.length+'語）':'このセットの対象は0語'):'最初の単語を登録');$('start').disabled=n>0&&!pool.length;show('tryDemo',!n);$('recent').replaceChildren();if(!db.history.length)$('recent').append(el('p','note topgap','最初の1問に答えると、ここに記録されます。'));else{let m=new Map(db.words.map(w=>[w.id,w.term]));db.history.slice(-4).reverse().forEach(h=>{let r=el('div','listitem row');r.append(el('b','word',m.get(h.id)),el('small',h.result==='correct'?'accent':'warn',h.result==='correct'?'正解 · '+(h.ms/1000).toFixed(1)+'秒':h.result==='wrong'?'不正解':'時間切れ'));$('recent').append(r)})}}
-function deck(){let a=db.words.filter(w=>norm(w.term+' '+w.meaning).includes(norm($('query').value)));$('wordList').replaceChildren(el('small','',a.length+' 語'));for(let w of a){let r=el('div','listitem wordrow'),left=el('span');left.append(el('b','word',w.term),el('small','', '  '+w.ipa),el('br'),el('span','',w.meaning));r.append(left,el('span','tag',labels[grade(w)]+' '+w.streak+'/3'));$('wordList').append(r)}}$('query').oninput=deck;
+function deck(){
+  const query=norm($('query').value);
+  const words=db.words.filter(w=>norm(w.term+' '+w.meaning).includes(query));
+  const list=$('wordList');
+  list.replaceChildren(el('small','',words.length+' 語'));
+  for(const w of words){
+    const row=el('div','listitem wordrow'),text=el('span'),actions=el('div','word-actions');
+    text.append(el('b','word',w.term),el('small','','  '+w.ipa),el('br'),el('span','',w.meaning));
+    const remove=el('button','ghost remove-word','削除');
+    remove.setAttribute('aria-label',w.term+' を削除');
+    remove.onclick=()=>{
+      $('deleteDlg').dataset.wordId=w.id;
+      const answers=db.history.filter(h=>h.id===w.id).length;
+      put('deleteInfo','「'+w.term+'」（'+w.meaning+'）を単語帳から削除します。'+(answers?'この単語の解答履歴 '+answers+'件も削除します。':''));
+      $('deleteDlg').showModal();
+    };
+    actions.append(el('span','tag',labels[grade(w)]+' '+w.streak+'/3'),remove);
+    row.append(text,actions);list.append(row);
+  }
+}
+$('query').oninput=deck;
+on('cancelDelete',()=>$('deleteDlg').close());
+on('confirmDelete',()=>{
+  const id=$('deleteDlg').dataset.wordId,w=db.words.find(item=>item.id===id);
+  $('deleteDlg').close();
+  if(!w||protectedDb)return;
+  const next={...db,words:db.words.filter(item=>item.id!==id),history:db.history.filter(item=>item.id!==id)};
+  if(canStore){
+    try{if(!writeDb(next))return}
+    catch{sayMsg('削除を保存できませんでした。もう一度お試しください。');return}
+  }
+  db=next;deck();home();$('query').focus();
+  sayMsg('「'+w.term+'」を'+(canStore?'':'この画面から')+'削除しました');
+});
 const uid=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 function add(w){db.words.push({...extras(w),id:uid(),created:new Date().toISOString(),streak:0,term:w.term.trim(),ipa:w.ipa.trim(),meaning:w.meaning.trim(),hint:w.hint.trim(),dummies:w.dummies.map(x=>x.trim())})}
 const demos=[
@@ -193,9 +243,19 @@ function readQuestions(text) {
 function loadQuestions(text){
   try{
     const cards=readQuestions(text);
-    for(const w of cards) drafts.push({w,origin:'JSON',selected:true});
-    preview();put('jsonStatus',cards.length+'語を読み込みました。プレビューで確認して登録してください。');
-    $('pending').closest('.panel').scrollIntoView({block:'start'});
+    const known=new Set(db.words.map(w=>norm(w.term)));
+    for(const draft of drafts)if(draft.selected)known.add(norm(draft.w.term));
+    let added=0;
+    for(const w of cards){
+      const term=norm(w.term);
+      if(known.has(term))continue;
+      known.add(term);drafts.push({w,origin:'JSON',selected:true});added++;
+    }
+    const duplicates=cards.length-added;
+    preview();
+    const status=added+'語をプレビューに追加しました。'+(duplicates?'重複 '+duplicates+'語をスキップしました。':'');
+    put('jsonStatus',status);
+    if(added){sayMsg(status);$('pending').closest('.panel').scrollIntoView({block:'start'})}
     return true;
   }catch(error){put('jsonStatus',error.message);return false}
 }
@@ -265,7 +325,7 @@ try{for(let i=0;i<work.length;i++){if(stop)break;const p=work[i];p.state='解析
 on('stopScan',()=>{stop=true;controller?.abort()});
 function backup(){let a=el('a'),blob=protectedDb?localStorage.getItem(DB):JSON.stringify(db,null,2),url=URL.createObjectURL(new Blob([blob],{type:'application/json'}));a.href=url;a.download='teppeki-sprint-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
 on('exportBtn',backup);$('restore').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{if(file.size>32*1024*1024)throw Error('バックアップは32MB以下で選んでください');let d=parseDb(JSON.parse(await file.text()));restoreData=d;put('restoreInfo','現在：'+db.words.length+'語・'+db.history.length+'回答 → 復元後：'+d.words.length+'語・'+d.history.length+'回答');$('restoreDlg').showModal()}catch(err){put('backupMsg','復元できません：'+err.message)}};
-on('cancelRestore',()=>$('restoreDlg').close());$('restoreDlg').onclose=()=>{restoreData=null};on('doRestore',()=>{if(!restoreData)return;let next=restoreData;if(canStore){try{localStorage.setItem(DB,JSON.stringify(next))}catch{put('backupMsg','保存容量が足りないため復元を中止しました。現在のデータを保持しています。');$('restoreDlg').close();return}}db=next;protectedDb=false;if(canStore)show('storageMsg',false);$('restoreDlg').close();settings();home();deck();put('backupMsg',canStore?'復元しました。':'この画面に復元しました。端末保存は無効です。')});
+on('cancelRestore',()=>$('restoreDlg').close());$('restoreDlg').onclose=()=>{restoreData=null};on('doRestore',()=>{if(!restoreData)return;let next=restoreData;if(canStore){try{if(!writeDb(next)){$('restoreDlg').close();return}}catch{put('backupMsg','保存容量が足りないため復元を中止しました。現在のデータを保持しています。');$('restoreDlg').close();return}}db=next;protectedDb=false;if(canStore)show('storageMsg',false);$('restoreDlg').close();settings();home();deck();put('backupMsg',canStore?'復元しました。':'この画面に復元しました。端末保存は無効です。')});
 on('sourceBtn',()=>{if(!source)return sayMsg('埋め込み元がソース表示を制限しています。配布HTMLをエディターで開いてください');$('codeArea').value=source;$('codeDlg').showModal()});on('copyCode',async()=>{try{await navigator.clipboard.writeText(source);put('copyCode','コピーしました')}catch{$('codeArea').focus();$('codeArea').select();try{put('copyCode',document.execCommand('copy')?'コピーしました':'選択済み：手動でコピー')}catch{put('copyCode','選択済み：手動でコピー')}}});on('closeCode',()=>$('codeDlg').close());
 tab('home');settings();preview();photoUI();
 })();
