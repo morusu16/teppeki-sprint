@@ -1,0 +1,17 @@
+{
+  "questions": [
+    {
+      "word": "vital",
+      "ipa": "/ˈvaɪtəl/",
+      "part": "形容詞",
+      "meaning": "非常に重要な、不可欠な、生命の",
+      "choices": ["非常に重要な、不可欠な", "ささいな", "普通の", "無知な"],
+      "answer": 0,
+      "root": "vit-（生命）",
+      "suffix": "-al（〜に関する）。形容詞を作る。",
+      "etymology": "ラテン語の vita（生命）から vitalis（生命に関する）が生まれた。",
+      "hint": "vital organs は心臓など「生きるのに欠かせない臓器」。ここから「不可欠な」という意味を思い出そう。",
+      "related": ["vitality（名詞）生命力、活力"]
+    }
+  ]
+}
