@@ -1,10 +1,11 @@
 // Only app files listed here are cached. No photo, key, API or user-data requests.
 const scope = self.registration.scope;
 const prefix = 'teppeki-sprint-shell:' + scope + ':';
-const cacheName = prefix + 'v4';
+const cacheName = prefix + 'v5';
 const url = file => new URL(file, scope).href;
 const shell = url('index.html');
 const paths = ['index.html', 'app-install.js','manifest.webmanifest','icons/sprint-192.png','icons/sprint-512.png','icons/sprint-maskable.png','icons/apple-touch.png','icons/open-on-phone.png'];
+paths.push('examples/lookup.js','examples/usage.js',...Array.from({length:8},(_,i)=>'examples/sentences-'+i+'.js'));
 const allowed = new Set(paths.map(url));
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

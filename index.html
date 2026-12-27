@@ -20,6 +20,8 @@ nav{display:flex;gap:6px}nav button{background:transparent;border:0;color:var(--
 button.danger{color:#ffd8c7;background:#512e27;border-color:#916453}
 .example-panel{border-top:1px solid var(--edge);margin-top:16px;padding:14px 0;overflow-wrap:anywhere}
 #exampleEn{font-size:1.12rem;line-height:1.5;margin:.4rem 0}
+.example-credit{font-size:.76rem;margin:.45rem 0;color:var(--dim)}
+.example-credit a{color:var(--mint)}
 #starWord[aria-pressed=true]{color:var(--lime);border-color:var(--lime)}
 #review .bigword{min-width:0}
 </style></head><body>
@@ -47,6 +49,7 @@ button.danger{color:#ffd8c7;background:#512e27;border-color:#916453}
 <dialog id="game" aria-label="トレーニング"><div id="playing"><div class="row"><span class="ey" id="pos"></span><button class="ghost" id="quit">周回を終了</button></div><div class="clock"><i id="timeBar"></i></div><div class="row"><small>日本語の意味を選択</small><output id="remain"></output></div><div class="prompt"><strong id="promptWord"></strong><span class="muted" id="promptIpa"></span></div><div id="choices" class="choices"></div><p id="feedback" role="status" class="accent"></p></div><div id="review" hidden><span class="ey warn" id="missLabel"></span><div class="row"><h2 class="bigword" id="missWord"></h2><button id="starWord" class="ghost" type="button" aria-pressed="false">☆ 星を付ける</button></div><small id="starStatus" role="status"></small><p id="missIpa"></p><p class="topgap"><small>正しい意味</small><br><strong id="missMeaning"></strong></p><section id="examplePanel" class="example-panel" hidden>
 <div class="row"><h3>例文</h3><button type="button" id="playExample" class="ghost">例文を聴く</button></div>
 <p lang="en" id="exampleEn"></p><p id="exampleJa" class="note"></p>
+<p id="exampleCredit" class="example-credit" hidden></p>
 <small id="exampleAudioStatus" role="status"></small></section><div class="review" id="wordDetails"><h3>この単語の解説</h3><p id="missHint"></p></div><button class="primary start" id="next">確認した・次へ</button><button class="ghost block" id="reviewEnd">周回を終了</button></div><div id="results" hidden><span class="ey">SESSION RESULT</span><h2>周回の記録</h2><p class="resultnum" id="score"></p><p id="summary"></p><div class="actions topgap"><button class="primary" id="again">もう1周</button><button id="closeGame">ホームに戻る</button></div></div></dialog>
 <dialog id="codeDlg"><h2>単体HTMLのコード全文</h2><p class="note">コピーできない場合は、下の欄を全選択してコピーしてください。</p><textarea id="codeArea" readonly aria-label="HTML全文"></textarea><div class="actions"><button id="copyCode" class="primary">全文コピー</button><button id="closeCode">閉じる</button></div></dialog>
 <dialog id="deleteDlg" aria-labelledby="deleteTitle" aria-describedby="deleteInfo">
@@ -54,11 +57,26 @@ button.danger{color:#ffd8c7;background:#512e27;border-color:#916453}
 <p class="topgap" id="deleteInfo"></p>
 <div class="actions topgap"><button id="cancelDelete" autofocus>キャンセル</button><button id="confirmDelete" class="danger">削除する</button></div></dialog>
 <dialog id="restoreDlg"><h2>バックアップで置き換えますか？</h2><p id="restoreInfo" class="topgap"></p><p class="note">現在の単語・履歴・周回設定は置き換わります。APIキーは変わりません。</p><div class="actions topgap"><button id="cancelRestore">キャンセル</button><button id="doRestore" class="primary">置き換えて復元</button></div></dialog>
+<script src="./examples/lookup.js"></script>
+<script src="./examples/usage.js"></script>
+<script src="./examples/sentences-0.js"></script>
+<script src="./examples/sentences-1.js"></script>
+<script src="./examples/sentences-2.js"></script>
+<script src="./examples/sentences-3.js"></script>
+<script src="./examples/sentences-4.js"></script>
+<script src="./examples/sentences-5.js"></script>
+<script src="./examples/sentences-6.js"></script>
+<script src="./examples/sentences-7.js"></script>
 <script>
 "use strict";
 (()=>{
 const $=s=>document.getElementById(s), qa=s=>Array.from(document.querySelectorAll(s));
-const source=document.currentScript && document.getElementById("sprintStyle") && document.getElementById("sprintHeader") && document.getElementById("sprintMain") ? '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><title>鉄壁 Sprint｜英単語トレーニング</title>\n'+$('sprintStyle').outerHTML+'</head><body>\n'+['sprintHeader','sprintMain','game','codeDlg','restoreDlg','deleteDlg'].map(k=>$(k).outerHTML).join('\n')+'\n'+document.currentScript.outerHTML+'\n</body></html>' : '';
+const source=document.currentScript && document.getElementById("sprintStyle") && document.getElementById("sprintHeader") && document.getElementById("sprintMain") ? '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><title>鉄壁 Sprint｜英単語トレーニング</title>\n'+$('sprintStyle').outerHTML+'</head><body>\n'+['sprintHeader','sprintMain','game','codeDlg','restoreDlg','deleteDlg'].map(k=>$(k).outerHTML).join('\n')+'\n<!--example-bank-->\n'+document.currentScript.outerHTML+'\n</body></html>' : '';
+function embeddedSource(){
+  const js=value=>JSON.stringify(value).replace(/</g,'\\u003c');
+  const bank='<script>'+buildSprintExampleLookup.toString()+'\nwindow.sprintSentenceRows='+js(window.sprintSentenceRows||[])+';\nwindow.sprintUsageExamples='+js(window.sprintUsageExamples||{})+';<\/script>';
+  return source.replace('<!--example-bank-->',()=>bank);
+}
 const el=(t,c,txt)=>{const n=document.createElement(t);if(c)n.className=c;if(txt!=null)n.textContent=txt;return n};
 const on=(id,fn)=>$(id).addEventListener('click',fn), put=(id,v)=>$(id).textContent=v, show=(id,b)=>$(id).hidden=!b;
 const DB='teppeki.sprint.db.v1', KEY='teppeki.sprint.key.v1', defaults=()=>({seconds:3,sound:true,model:'gpt-4o-mini',filter:'usual'});
@@ -120,6 +138,17 @@ function deck(){
   for(const w of words){
     const row=el('div','listitem wordrow'),text=el('span'),actions=el('div','word-actions');
     text.append(el('b','word',(w.starred?'★ ':'')+w.term),el('small','','  '+w.ipa),el('br'),el('span','',w.meaning));
+    const pair=exampleFor(w);
+    if(pair){
+      const details=el('details'),summary=el('summary','','例文を見る');
+      details.append(summary);text.append(details);
+      details.addEventListener('toggle',()=>{
+        if(!details.open||details.children.length>1)return;
+        const en=el('p','',pair[0]),ja=el('p','note',pair[1]),credit=el('p','example-credit');
+        en.lang='en';showExampleCredit(credit,pair);details.append(en,ja,credit);
+        if(canSpeak()){const listen=el('button','ghost','例文を聴く');listen.onclick=()=>speak(pair[0],{manual:true});details.append(listen)}
+      });
+    }
     const remove=el('button','ghost remove-word','削除');
     remove.setAttribute('aria-label',w.term+' を削除');
     remove.onclick=()=>{
@@ -162,9 +191,20 @@ const builtInExamples=new Map([
   ['prevent',['A tight lid helps prevent spills.','ぴったり閉まるふたは、中身がこぼれるのを防ぐのに役立つ。']],
   ['maintain',['The sensor helps maintain a steady temperature.','そのセンサーは一定の温度を保つのに役立つ。']]
 ]);
+const lookupExample=typeof buildSprintExampleLookup==='function' ? buildSprintExampleLookup(window.sprintSentenceRows||[]) : ()=>null;
 function exampleFor(w){
-  if(w.example)return [w.example,w.example_ja||''];
-  return builtInExamples.get(norm(w.term));
+  if(w.example?.trim())return [w.example,w.example_ja||''];
+  const key=norm(w.term).replace(/[’‘]/g,"'");
+  const usage=window.sprintUsageExamples||{};
+  return builtInExamples.get(key) || (Object.hasOwn(usage,key) && usage[key]) || lookupExample(key,w.meaning);
+}
+function showExampleCredit(node,pair){
+  node.replaceChildren();node.hidden=!pair?.[2];
+  if(node.hidden)return;
+  const link=(title,url)=>{const a=el('a','',title);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
+  node.append('Tatoeba · ',link('英文 '+pair[3],'https://tatoeba.org/en/sentences/show/'+pair[2]),' / ',
+    link('和訳 '+pair[5],'https://tatoeba.org/ja/sentences/show/'+pair[4]),' · ',
+    link('CC BY 2.0 FR','https://creativecommons.org/licenses/by/2.0/fr/'));
 }
 const demos=[
 ['retain','/rɪˈteɪn/','保つ','re-（後ろに）＋ tain（保つ）。手元にとどめておくイメージ。','放出する','課す','予測する'],
@@ -240,10 +280,12 @@ put('missHint',detail);show('wordDetails',Boolean(detail));
 put('next',run.i+1===run.words.length?'結果を見る':'次の単語へ');
 displayStar(w);put('starStatus','');
 const pair=exampleFor(w);
-show('examplePanel',Boolean(pair));
+show('examplePanel',true);
 put('exampleEn',pair?.[0]||'');put('exampleJa',pair?.[1]||'');
-$('playExample').disabled=!canSpeak();
-put('exampleAudioStatus',canSpeak()?'':'このブラウザは音声読み上げに対応していません。');
+$('playExample').hidden=!pair;
+$('playExample').disabled=!pair||!canSpeak();
+showExampleCredit($('exampleCredit'),pair);
+put('exampleAudioStatus',!pair?'この見出しの例文は未収録です。単語帳の「登録済みの単語に例文を追加」から補えます。':canSpeak()?'':'このブラウザは音声読み上げに対応していません。');
 if(correct)speak(w.term,{following:pair?.[0]||''});
 else if(pair)speak(pair[0],{example:true});
 else silence();
@@ -442,7 +484,7 @@ on('stopScan',()=>{stop=true;controller?.abort()});
 function backup(){let a=el('a'),blob=protectedDb?localStorage.getItem(DB):JSON.stringify(db,null,2),url=URL.createObjectURL(new Blob([blob],{type:'application/json'}));a.href=url;a.download='teppeki-sprint-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
 on('exportBtn',backup);$('restore').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{if(file.size>32*1024*1024)throw Error('バックアップは32MB以下で選んでください');let d=parseDb(JSON.parse(await file.text()));restoreData=d;put('restoreInfo','現在：'+db.words.length+'語・'+db.history.length+'回答 → 復元後：'+d.words.length+'語・'+d.history.length+'回答');$('restoreDlg').showModal()}catch(err){put('backupMsg','復元できません：'+err.message)}};
 on('cancelRestore',()=>$('restoreDlg').close());$('restoreDlg').onclose=()=>{restoreData=null};on('doRestore',()=>{if(!restoreData)return;let next=restoreData;if(canStore){try{if(!writeDb(next)){$('restoreDlg').close();return}}catch{put('backupMsg','保存容量が足りないため復元を中止しました。現在のデータを保持しています。');$('restoreDlg').close();return}}db=next;protectedDb=false;if(canStore)show('storageMsg',false);$('restoreDlg').close();settings();home();deck();put('backupMsg',canStore?'復元しました。':'この画面に復元しました。端末保存は無効です。')});
-on('sourceBtn',()=>{if(!source)return sayMsg('埋め込み元がソース表示を制限しています。配布HTMLをエディターで開いてください');$('codeArea').value=source;$('codeDlg').showModal()});on('copyCode',async()=>{try{await navigator.clipboard.writeText(source);put('copyCode','コピーしました')}catch{$('codeArea').focus();$('codeArea').select();try{put('copyCode',document.execCommand('copy')?'コピーしました':'選択済み：手動でコピー')}catch{put('copyCode','選択済み：手動でコピー')}}});on('closeCode',()=>$('codeDlg').close());
+on('sourceBtn',()=>{if(!source)return sayMsg('埋め込み元がソース表示を制限しています。配布HTMLをエディターで開いてください');$('codeArea').value=embeddedSource();$('codeDlg').showModal()});on('copyCode',async()=>{try{await navigator.clipboard.writeText($('codeArea').value);put('copyCode','コピーしました')}catch{$('codeArea').focus();$('codeArea').select();try{put('copyCode',document.execCommand('copy')?'コピーしました':'選択済み：手動でコピー')}catch{put('copyCode','選択済み：手動でコピー')}}});on('closeCode',()=>$('codeDlg').close());
 tab('home');settings();preview();photoUI();
 })();
 </script></body></html>
